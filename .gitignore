@@ -1,0 +1,8 @@
+node_modules/
+
+# Secrets: set these in Render's dashboard instead
+.env
+.env.*
+!.env.example
+
+.DS_Store
