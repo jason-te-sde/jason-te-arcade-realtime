@@ -81,9 +81,10 @@ export function fakeApi(rooms) {
 		startResponse: null,
 		async getRoom(id) {
 			api.calls.push(['getRoom', id]);
-			const room = rooms[id];
+			const key = id.toLowerCase(); // like ObjectId in the real API
+			const room = rooms[key];
 			if (!room) return { ok: false, status: 404, data: { error: 'Room not found' } };
-			return { ok: true, status: 200, data: { id, ...structuredClone(room) } };
+			return { ok: true, status: 200, data: { id: key, ...structuredClone(room) } };
 		},
 		async startRoom(id, playerIds) {
 			api.calls.push(['startRoom', id, [...playerIds]]);

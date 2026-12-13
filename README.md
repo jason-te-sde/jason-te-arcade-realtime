@@ -61,7 +61,7 @@ Every message, both ways, is JSON: `{ "type": "...", "payload": { ... } }`. Mess
 | --- | --- |
 | `welcome` | `{ userId, username }` |
 | `presence` | `{ roomId, status, members: [{ userId, username, connected }], canStart, minPlayers, maxPlayers }` |
-| `state` | `{ roomId, version, status, game }`. `game` is `null` before the start, otherwise `{ level, levels, lives, status, outcome, pileTop, pileCount, lastPlay, yourHand, players: [{ userId, username, cardCount, connected, removed }], paused, waitingFor: [{ username, secondsLeft }] }` |
+| `state` | `{ roomId, version, status, game }`. `game` is `null` before the start, otherwise `{ level, levels, lives, status, outcome, pileTop, pileCount, lastPlay, yourHand, players: [{ userId, username, cardCount, connected, removed }], paused, waitingFor: [{ userId, username, secondsLeft }] }` |
 | `error` | `{ code, message }` |
 
 Error codes: `bad_json`, `bad_message`, `not_member`, `already_started`, `room_not_found`, `not_in_room`, `cannot_start`, `not_player`, `paused`, `not_playing`, `not_your_lowest`, `interrupted`, `api_unavailable`.

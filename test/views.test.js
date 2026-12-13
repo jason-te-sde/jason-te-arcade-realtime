@@ -100,7 +100,7 @@ test('paused lists disconnected players with secondsLeft rounded up', () => {
 	});
 	const view = stateView(room, 'a', NOW);
 	assert.equal(view.game.paused, true);
-	assert.deepEqual(view.game.waitingFor, [{ username: 'ben', secondsLeft: 13 }]);
+	assert.deepEqual(view.game.waitingFor, [{ userId: 'b', username: 'ben', secondsLeft: 13 }]);
 	assert.equal(view.game.players[1].connected, false);
 });
 

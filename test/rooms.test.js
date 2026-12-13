@@ -228,7 +228,7 @@ test('a disconnect during a game pauses it', async () => {
 	rooms.disconnect(ben);
 	const state = ana.last('state');
 	assert.equal(state.game.paused, true);
-	assert.deepEqual(state.game.waitingFor, [{ username: 'ben', secondsLeft: 30 }]);
+	assert.deepEqual(state.game.waitingFor, [{ userId: 'id-ben', username: 'ben', secondsLeft: 30 }]);
 	assert.equal(ana.last('presence').members[1].connected, false);
 	rooms.play(ana, hand(ana)[0]);
 	assert.deepEqual(ana.errors(), ['paused']);
@@ -346,4 +346,68 @@ test('play before joining a room is not_in_room', async () => {
 	rooms.play(conn, 5);
 	await rooms.start(conn);
 	assert.deepEqual(conn.errors(), ['not_in_room', 'not_in_room']);
+});
+
+test('a room id in another case reaches the same room', async () => {
+	const { rooms } = setup();
+	const ana = fakeConn('id-ana', 'ana');
+	await rooms.join(ana, ROOM);
+	const ben = fakeConn('id-ben', 'ben');
+	await rooms.join(ben, ROOM.toUpperCase());
+	assert.equal(rooms.rooms.size, 1);
+	assert.deepEqual(
+		ana.last('presence').members.map((m) => [m.username, m.connected]),
+		[
+			['ana', true],
+			['ben', true]
+		]
+	);
+});
+
+test('a stranger opening a game this server does not know saves nothing', async () => {
+	const { rooms, api } = setup(['ana', 'ben'], 'in_progress');
+	api.rooms[ROOM].players = api.rooms[ROOM].members;
+	const eve = fakeConn('id-eve', 'eve');
+	await rooms.join(eve, ROOM.toUpperCase());
+	await flush();
+	assert.equal(api.count('saveResult'), 0);
+	assert.equal(eve.closedWith.code, 4003);
+
+	// a real player arriving afterwards is still the one who finds out it was interrupted
+	const ana = fakeConn('id-ana', 'ana');
+	await rooms.join(ana, ROOM);
+	await flush();
+	assert.equal(api.count('saveResult'), 1);
+	assert.ok(ana.errors().includes('interrupted'));
+});
+
+test('a second join while the first is still loading wins, and closing the socket leaves no ghost', async () => {
+	const OTHER = '0123456789abcdef01234567';
+	const clock = fakeClock();
+	const api = fakeApi({
+		[ROOM]: { status: 'waiting', members: members('ana', 'ben'), players: null },
+		[OTHER]: { status: 'waiting', members: members('ana', 'cy'), players: null }
+	});
+	let release;
+	const slow = new Promise((resolve) => (release = resolve));
+	const fastGetRoom = api.getRoom;
+	api.getRoom = async (id) => {
+		if (id === OTHER) await slow;
+		return fastGetRoom(id);
+	};
+	const rooms = createRoomManager({ api, random: createRng(1), timers: clock.timers, now: clock.now, log: silent });
+
+	const ben = fakeConn('id-ben', 'ben');
+	await rooms.join(ben, ROOM);
+	const ana = fakeConn('id-ana', 'ana');
+	const first = rooms.join(ana, OTHER); // waits on the API
+	await rooms.join(ana, ROOM); // the newer request
+	release();
+	await first;
+
+	assert.equal(ana.roomId, ROOM);
+	assert.equal(rooms.rooms.get(OTHER)?.members.get('id-ana')?.conn ?? null, null);
+	rooms.disconnect(ana);
+	assert.equal(rooms.rooms.get(ROOM).members.get('id-ana').conn, null);
+	assert.equal(ben.last('presence').members.find((m) => m.username === 'ana').connected, false);
 });

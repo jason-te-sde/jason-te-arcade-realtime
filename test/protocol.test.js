@@ -23,6 +23,11 @@ test('valid messages parse', () => {
 	});
 });
 
+test('a room id in upper case is read in lower case, so it names the same room', () => {
+	const parsed = parseClientMessage(JSON.stringify({ type: 'join', payload: { roomId: ROOM.toUpperCase() } }));
+	assert.deepEqual(parsed.message.payload, { roomId: ROOM });
+});
+
 test('extra payload fields are dropped', () => {
 	const parsed = parseClientMessage(JSON.stringify({ type: 'play', payload: { card: 5, won: true } }));
 	assert.deepEqual(parsed.message.payload, { card: 5 });
