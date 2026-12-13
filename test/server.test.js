@@ -132,6 +132,39 @@ test('auth then join gets welcome and presence, and start gets everyone their st
 	ana.ws.close();
 });
 
+// Render's proxy passes data frames through but drops close frames from the service,
+// so every coded close is first announced in an ordinary message.
+test('a coded close is announced first with a closing message', async () => {
+	const client = connect(main.port);
+	await client.opened;
+	client.send('auth', { ticket: 'not-a-ticket' });
+	const { code } = await client.closed;
+	assert.equal(code, 4001);
+	assert.deepEqual(client.messages.at(-1), { type: 'closing', payload: { code: 4001, reason: 'Invalid ticket' } });
+});
+
+test('a tab replaced by a newer one is told so in a closing message', async () => {
+	const older = connect(main.port);
+	await older.opened;
+	older.send('auth', { ticket: ticketFor('ana') });
+	await older.waitFor((m) => m.type === 'welcome');
+	older.send('join', { roomId: ROOM });
+	await older.waitFor((m) => m.type === 'presence');
+
+	const newer = connect(main.port);
+	await newer.opened;
+	newer.send('auth', { ticket: ticketFor('ana') });
+	await newer.waitFor((m) => m.type === 'welcome');
+	newer.send('join', { roomId: ROOM });
+
+	assert.equal((await older.closed).code, 4000);
+	assert.deepEqual(older.messages.at(-1), {
+		type: 'closing',
+		payload: { code: 4000, reason: 'Opened in another tab' }
+	});
+	newer.ws.close();
+});
+
 test('a message before auth closes the socket with 4001', async () => {
 	const client = connect(main.port);
 	await client.opened;

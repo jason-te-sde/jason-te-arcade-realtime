@@ -60,7 +60,10 @@ export function createRealtimeServer({
 			send(type, payload) {
 				if (ws.readyState === ws.OPEN) ws.send(encode(type, payload));
 			},
+			// Render's proxy drops close frames sent by the service (data frames get
+			// through), so the code and reason also go out first as a 'closing' message.
 			close(code, reason) {
+				conn.send('closing', { code, reason });
 				ws.close(code, reason);
 			}
 		};
@@ -71,7 +74,7 @@ export function createRealtimeServer({
 		});
 
 		const authTimer = setTimeout(() => {
-			if (!conn.userId) ws.close(4001, 'Authenticate first');
+			if (!conn.userId) conn.close(4001, 'Authenticate first');
 		}, authTimeoutMs);
 
 		ws.on('message', function (data, isBinary) {
@@ -80,10 +83,10 @@ export function createRealtimeServer({
 				: parseClientMessage(data.toString());
 
 			if (!conn.userId) {
-				if (!parsed.ok || parsed.message.type !== 'auth') return ws.close(4001, 'Authenticate first');
+				if (!parsed.ok || parsed.message.type !== 'auth') return conn.close(4001, 'Authenticate first');
 				const at = now();
 				const ticket = verifyTicket(parsed.message.payload.ticket, ticketSecret, at);
-				if (!ticket || !replayGuard.use(ticket.jti, ticket.exp, at)) return ws.close(4001, 'Invalid ticket');
+				if (!ticket || !replayGuard.use(ticket.jti, ticket.exp, at)) return conn.close(4001, 'Invalid ticket');
 				clearTimeout(authTimer);
 				conn.userId = ticket.userId;
 				conn.username = ticket.username;

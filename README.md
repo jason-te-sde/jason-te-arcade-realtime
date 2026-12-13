@@ -63,6 +63,7 @@ Every message, both ways, is JSON: `{ "type": "...", "payload": { ... } }`. Mess
 | `presence` | `{ roomId, status, members: [{ userId, username, connected }], canStart, minPlayers, maxPlayers }` |
 | `state` | `{ roomId, version, status, game }`. `game` is `null` before the start, otherwise `{ level, levels, lives, status, outcome, pileTop, pileCount, lastPlay, yourHand, players: [{ userId, username, cardCount, connected, removed }], paused, waitingFor: [{ userId, username, secondsLeft }] }` |
 | `error` | `{ code, message }` |
+| `closing` | `{ code, reason }`: sent right before the service closes the socket with one of the close codes below |
 
 Error codes: `bad_json`, `bad_message`, `not_member`, `already_started`, `room_not_found`, `not_in_room`, `cannot_start`, `not_player`, `paused`, `not_playing`, `not_your_lowest`, `interrupted`, `api_unavailable`.
 
@@ -75,6 +76,8 @@ Close codes:
 | 4003 | Not allowed in this room |
 | 4004 | No such room |
 | 1013 | The API can't be reached; try again |
+
+**Why `closing` exists.** On Render the proxy in front of the service passes data frames through but drops control frames that the service sends: close frames and pings never reach the browser, which only sees a 1006 about 20 seconds later. So every coded close is announced first in an ordinary `closing` message, and the browser acts on that code and closes the socket itself. (The proxy also answers the service's pings itself, so on Render the heartbeat checks the link to the proxy, not to the browser.)
 
 **Hidden information.** `state` is built separately for each person, one field at a time. `yourHand` is your own hand, or `null` if you aren't playing. For everyone else you only get `cardCount`. Discarded cards are shown after a mistake, because in the real game they are turned face up too.
 
