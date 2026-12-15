@@ -411,3 +411,41 @@ test('a second join while the first is still loading wins, and closing the socke
 	assert.equal(rooms.rooms.get(ROOM).members.get('id-ana').conn, null);
 	assert.equal(ben.last('presence').members.find((m) => m.username === 'ana').connected, false);
 });
+
+test('a start the API recorded after timing out is picked up by the next start', async () => {
+	const { rooms, api } = setup(['ana', 'ben', 'cy']);
+	const [ana, ben] = await joinAll(rooms, ['ana', 'ben']);
+	// the API records the start, but its answer never arrives (the call times out)
+	const recordStart = api.startRoom;
+	api.startRoom = async (id, playerIds) => {
+		await recordStart(id, playerIds);
+		return { ok: false, status: 0, data: null };
+	};
+	await rooms.start(ana);
+	assert.deepEqual(ana.errors(), ['api_unavailable']);
+
+	// pressing Start again: the API answers that the game already started
+	api.startResponse = { ok: false, status: 409, data: { error: 'This game has already started' } };
+	api.startRoom = recordStart;
+	await rooms.start(ben);
+	assert.deepEqual(ben.errors(), []);
+	for (const conn of [ana, ben]) {
+		const state = conn.last('state');
+		assert.equal(state.status, 'in_progress');
+		assert.equal(state.game.yourHand.length, 1);
+	}
+	assert.deepEqual(
+		ana.last('presence').members.map((m) => m.username),
+		['ana', 'ben']
+	);
+});
+
+test('a start the API refuses while the room is still waiting stays cannot_start', async () => {
+	const { rooms, api } = setup();
+	const [ana] = await joinAll(rooms, ['ana', 'ben']);
+	api.startResponse = { ok: false, status: 409, data: { error: 'Players must be different' } };
+	await rooms.start(ana);
+	assert.deepEqual(ana.errors(), ['cannot_start']);
+	assert.equal(ana.last('error').message, 'Players must be different');
+	assert.equal(ana.last('state').status, 'waiting');
+});

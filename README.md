@@ -91,7 +91,7 @@ Close codes:
   - Whichever play arrives first is the one that lands first. That is what putting your card down first means in the real game.
 - **Disconnects.**
   - Closing a tab sends a close frame, so the others see "disconnected" at once.
-  - A connection that dies without one (Wi-Fi off, laptop closed) is caught by the heartbeat: a ping every 10 seconds, and a socket that missed the last one is cut off.
+  - A connection that dies without one (Wi-Fi off, laptop closed) is caught by the heartbeat: a ping every 10 seconds, and a socket that missed the last one is cut off. Behind Render's proxy the pings only reach the proxy, which answers them itself, so there such a drop is noticed when the proxy closes its side.
   - While a player is missing, the game is **paused**: `play` is refused with `paused`, and everyone sees who is missing and a countdown.
   - Back within **30 seconds**: the game goes on, and they get their hand back.
   - Not back in time: they are removed, their cards are discarded (no life lost), and the game goes on.
